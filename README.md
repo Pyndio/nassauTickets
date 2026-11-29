@@ -32,9 +32,9 @@ Aplicar na prática conceitos de desenvolvimento de software, utilizando:
 * Registro de senhas que não compareceram.
 * Painel público com as últimas chamadas.
 * Login de atendentes (Guichê e Relatórios protegidos).
-* Relatórios por período (emitidas, por tipo, finalizadas, não compareceram, aguardando e em atendimento).
-* Numeração independente de senhas por tipo.
-* Reinício da numeração a cada dia.
+* Relatórios diário e mensal (ou por período): quantitativos de senhas emitidas e atendidas (geral e por prioridade), relatório detalhado, tempo médio de atendimento e relatório de auditoria.
+* Numeração no formato `YYMMDD-PPSQ` (ex.: `261129-SP001`), com sequência por tipo e reinício a cada dia.
+* Expediente das 7h às 17h (configurável): fora do horário não se emitem nem se chamam senhas, e as que sobram na fila são descartadas.
 
 ## 🎟️ Tipos de senha
 
@@ -115,7 +115,8 @@ nassauTickets/
 │   └── .env.example
 │
 ├── database/
-│   └── nassau_tickets.sql
+│   ├── nassau_tickets.sql      (banco novo)
+│   └── atualizar_v2.sql        (atualiza um banco que já existia)
 │
 ├── frontend/
 │   ├── public/
@@ -173,7 +174,7 @@ database/nassau_tickets.sql
 
 O script irá criar o banco `nassau_tickets` e as tabelas `senhas` e `atendentes`. Não é necessário criar as tabelas manualmente.
 
-> Se você já tinha o banco com dados, pode executar o script novamente: ele só cria o que ainda não existe (`CREATE ... IF NOT EXISTS`) e **não apaga as senhas**.
+> **Banco já existente (versão anterior do projeto)?** Não use o `nassau_tickets.sql`. Execute **uma única vez** o arquivo `database/atualizar_v2.sql`: ele só aumenta a coluna do código, acrescenta o estado `DESCARTADA` e as colunas de auditoria. **Não apaga nenhuma senha.** (A tabela `atendentes` precisa existir antes.)
 
 ### 3. Configurar o Back-end
 
@@ -193,7 +194,11 @@ DB_PASSWORD=SUA_SENHA_DO_MYSQL
 DB_NAME=nassau_tickets
 PORT=3000
 JWT_SECRET=COLE_AQUI_UM_SEGREDO_LONGO
+HORA_ABERTURA=7
+HORA_FECHAMENTO=17
 ```
+
+`HORA_ABERTURA` e `HORA_FECHAMENTO` definem o expediente (padrão 7h às 17h). Para testar ou gravar uma demonstração fora do horário, use `HORA_ABERTURA=0` e `HORA_FECHAMENTO=24` e reinicie o backend.
 
 Substitua `SUA_SENHA_DO_MYSQL` pela senha utilizada no seu MySQL.
 
@@ -305,7 +310,13 @@ Exibe:
 
 ### Relatórios
 
-Utilizado pelo atendente autenticado. Escolhendo data inicial e final (pela data de emissão da senha), mostra: senhas emitidas, total por tipo (SP, SE, SG), atendimentos finalizados, não compareceram, aguardando e em atendimento.
+Utilizado pelo atendente autenticado. Há os botões **Relatório diário** (hoje) e **Relatório mensal** (mês atual) e também a escolha livre de data inicial e final (pela data de emissão da senha). Mostra:
+
+- senhas emitidas (geral e por prioridade);
+- senhas atendidas (geral e por prioridade), não compareceram, descartadas, aguardando e em atendimento;
+- tempo médio de atendimento (geral e por tipo);
+- relatório detalhado: senha, tipo, situação, emissão, atendimento e guichê (em branco quando a senha não foi atendida);
+- relatório de auditoria: atendente, guichê, senha, 1ª chamada, 2ª chamada, início e fim do atendimento.
 
 ## 🔌 Rotas da API
 
@@ -326,12 +337,18 @@ A tabela armazena:
 | Campo | Descrição |
 | --- | --- |
 | `id` | Identificador da senha |
-| `codigo` | Código da senha, como `SP001` |
+| `codigo` | Código da senha no formato `YYMMDD-PPSQ`, como `261129-SP001` |
 | `tipo` | SP, SE ou SG |
 | `status` | Estado atual da senha |
 | `numero_chamadas` | Quantidade de chamadas realizadas |
 | `data_criacao` | Data e hora de emissão |
 | `data_ultima_chamada` | Data e hora da última chamada |
+| `guiche` | Guichê que chamou a senha |
+| `atendente_id` | Atendente que chamou a senha (chave estrangeira para `atendentes`) |
+| `data_primeira_chamada` / `data_segunda_chamada` | Horários das chamadas |
+| `data_inicio_atendimento` / `data_fim_atendimento` | Início e fim do atendimento |
+
+Estados da senha: `AGUARDANDO`, `CHAMADA`, `CHAMADA NOVAMENTE`, `EM ATENDIMENTO`, `ATENDIDA`, `NÃO COMPARECEU` e `DESCARTADA` (senha que sobrou na fila ao fim do expediente). O estado `EMITIDA` da especificação é o instante da emissão: a senha já é gravada como `AGUARDANDO`.
 
 A tabela `atendentes` guarda `id`, `nome`, `usuario` (único), `senha_hash` (bcrypt), `ativo` e `data_criacao`.
 
@@ -357,6 +374,15 @@ testes
 main
 ```
 
+## 🧭 Por que Node.js + Express no backend?
+
+O documento do projeto permite Node.js LTS 22 com Express, Java 21 com Spring Boot ou Python 3.14 com Flask/FastAPI. Escolhemos **Node.js + Express** porque:
+
+- o front-end já é JavaScript (React): o grupo usa uma só linguagem nas duas pontas, o que reduz a curva de aprendizado e facilita a integração por JSON;
+- o Express resolve com poucas linhas uma API REST simples como a deste sistema (senhas, fila, login e relatórios);
+- o driver `mysql2` conecta ao MySQL 8.0 exigido pelo laboratório e permite consultas parametrizadas, evitando injeção de SQL;
+- a infraestrutura do laboratório já suporta Node.js, e o `npm` facilita instalar e executar o projeto em qualquer máquina.
+
 ## Membros
 
 | Nome | Matrícula | Papel |
@@ -365,12 +391,15 @@ main
 | Virginia Ratis | 01927477 | Desenvolvedora (Front-end) / Documentadora |
 | Rayana Brasil | 01889319 | Testadora / Documentadora |
 
+## ⚠️ Fora do escopo desta entrega
+
+Não foram implementados os desafios opcionais da especificação: áudio nas chamadas e "Última chamada", tratamento avançado de concorrência entre vários atendentes, proposta de desempenho e estratégias de recuperação de desastres. O sistema trabalha com um único guichê (`GUICHÊ 01`) e um atendente.
+
 ## 📚 Documentação
 
 A documentação complementar está organizada na pasta `docs/`, incluindo materiais relacionados a:
 
-- Requisitos;
-- Regras de negócio;
+- Requisitos funcionais, não funcionais e regras de negócio (`docs/requirements/requisitos.md`);
 - Modelagem de dados (MER);
 - Diagramas UML;
 - Mockups;
@@ -393,8 +422,9 @@ O fluxo principal do sistema foi testado com:
 - Atualização do painel;
 - Histórico de chamadas;
 - Persistência dos dados no MySQL;
-- Numeração independente por tipo;
-- Reinício da numeração diariamente.
+- Numeração `YYMMDD-PPSQ` independente por tipo e com reinício diário;
+- Bloqueio de emissão e chamada fora do expediente;
+- Relatórios: quantitativos, detalhado, tempo médio e auditoria, conferidos com consultas diretas no MySQL.
 
 ## ❗ Solução de problemas
 
