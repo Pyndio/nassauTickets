@@ -1,0 +1,57 @@
+.auth-container {
+  min-height: 70vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.auth-card, .relatorio-card {
+  background: rgba(20, 32, 59, .88);
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 20px;
+  box-shadow: 0 18px 45px rgba(0,0,0,.22);
+}
+.auth-card {
+  width: min(100%, 430px);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-card h1, .relatorios-container h1 { margin: 0; color: #fff; }
+.auth-eyebrow { margin: 0; color: #ffd84d; font-weight: 800; letter-spacing: .12em; }
+.auth-subtitle, .relatorios-container p { color: #9aa9c7; }
+.auth-card label, .relatorios-filtros label { color: #edf3ff; font-weight: 600; }
+.auth-card input, .relatorios-filtros input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 10px;
+  padding: 12px;
+  background: #101a35;
+  color: #fff;
+}
+.auth-button, .relatorios-filtros button {
+  border: 0;
+  border-radius: 10px;
+  padding: 13px 18px;
+  background: linear-gradient(135deg, #ffd43d, #ffea79);
+  color: #17223e;
+  font-weight: 800;
+  cursor: pointer;
+}
+.auth-button:disabled, .relatorios-filtros button:disabled { opacity: .65; cursor: wait; }
+.auth-error { color: #ff8093 !important; }
+.relatorios-container { padding: 24px; color: #edf3ff; }
+.relatorios-cabecalho { margin-bottom: 22px; }
+.relatorios-filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 24px; }
+.relatorios-filtros label { display: grid; gap: 7px; min-width: 190px; }
+.relatorios-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.relatorio-card { padding: 22px; display: grid; gap: 12px; }
+.relatorio-card span { color: #9aa9c7; }
+.relatorio-card strong { color: #ffd84d; font-size: 2rem; }
+.relatorios-vazio { padding: 20px 0; }
+@media (max-width: 600px) {
+  .auth-card { padding: 24px; }
+  .relatorios-container { padding: 16px; }
+  .relatorios-filtros { align-items: stretch; flex-direction: column; }
+}

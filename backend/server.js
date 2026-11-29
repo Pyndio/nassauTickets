@@ -3,6 +3,9 @@ require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
 const mysql = require('mysql2/promise')
+const autenticar = require('./middleware/autenticar')
+const criarRotasAuth = require('./routes/auth')
+const criarRotasRelatorios = require('./routes/relatorios')
 
 const app = express()
 const PORT = process.env.PORT || 3000
@@ -27,6 +30,10 @@ const banco = mysql.createPool({
     console.error('Erro ao conectar ao MySQL:', erro.message)
   }
 })()
+
+if (!process.env.JWT_SECRET) {
+  console.warn('ATENÇÃO: JWT_SECRET não definido no backend/.env — o login não vai funcionar.')
+}
 
 // Envolve rotas async para mandar qualquer erro direto pro middleware de erro no final
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next)
@@ -60,6 +67,13 @@ async function obterAtendimentoAtual() {
 app.get('/', (req, res) => {
   res.json({ mensagem: 'Nassau Tickets API funcionando!' })
 })
+
+// ==========================================
+// LOGIN E RELATÓRIOS (arquivos em routes/)
+// ==========================================
+
+app.use('/auth', criarRotasAuth(banco))
+app.use('/relatorios', criarRotasRelatorios(banco))
 
 // ==========================================
 // GERAR SENHA
@@ -112,7 +126,7 @@ app.get('/fila', wrap(async (req, res) => {
 // CHAMAR PRÓXIMA SENHA
 // ==========================================
 
-app.post('/fila/proxima', wrap(async (req, res) => {
+app.post('/fila/proxima', autenticar, wrap(async (req, res) => {
   const atual = await obterAtendimentoAtual()
 
   if (atual) {
@@ -167,7 +181,7 @@ app.post('/fila/proxima', wrap(async (req, res) => {
 // RECHAMAR
 // ==========================================
 
-app.post('/fila/rechamar', wrap(async (req, res) => {
+app.post('/fila/rechamar', autenticar, wrap(async (req, res) => {
   const atual = await obterAtendimentoAtual()
 
   if (!atual) {
@@ -205,7 +219,7 @@ app.post('/fila/rechamar', wrap(async (req, res) => {
 // INICIAR ATENDIMENTO
 // ==========================================
 
-app.post('/fila/iniciar', wrap(async (req, res) => {
+app.post('/fila/iniciar', autenticar, wrap(async (req, res) => {
   const atual = await obterAtendimentoAtual()
 
   if (!atual) {
@@ -225,7 +239,7 @@ app.post('/fila/iniciar', wrap(async (req, res) => {
 // FINALIZAR ATENDIMENTO
 // ==========================================
 
-app.post('/fila/finalizar', wrap(async (req, res) => {
+app.post('/fila/finalizar', autenticar, wrap(async (req, res) => {
   const atual = await obterAtendimentoAtual()
 
   if (!atual) {
