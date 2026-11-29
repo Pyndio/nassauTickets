@@ -425,6 +425,7 @@ O fluxo principal do sistema foi testado com:
 - Numeração `YYMMDD-PPSQ` independente por tipo e com reinício diário;
 - Bloqueio de emissão e chamada fora do expediente;
 - Relatórios: quantitativos, detalhado, tempo médio e auditoria, conferidos com consultas diretas no MySQL.
+- o fluxo feito de teste foi feito como nao tinha nada para mudar, apenas foi feito o pull para a maquina, testado e comitado, tudo funcionando corretamente.
 
 ## ❗ Solução de problemas
 
