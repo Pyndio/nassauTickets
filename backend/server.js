@@ -35,6 +35,40 @@ if (!process.env.JWT_SECRET) {
   console.warn('ATENÇÃO: JWT_SECRET não definido no backend/.env — o login não vai funcionar.')
 }
 
+// ==========================================
+// EXPEDIENTE (padrão 7h às 17h — configurável no .env)
+// ==========================================
+
+function lerHora(valor, padrao) {
+  if (valor === undefined || String(valor).trim() === '' || Number.isNaN(Number(valor))) return padrao
+  return Number(valor)
+}
+
+const HORA_ABERTURA = lerHora(process.env.HORA_ABERTURA, 7)
+const HORA_FECHAMENTO = lerHora(process.env.HORA_FECHAMENTO, 17)
+const GUICHE = 'GUICHÊ 01'
+
+function dentroDoExpediente() {
+  const hora = new Date().getHours()
+  return hora >= HORA_ABERTURA && hora < HORA_FECHAMENTO
+}
+
+function mensagemForaDoExpediente() {
+  const h = (n) => String(n).padStart(2, '0')
+  return `Fora do horário de atendimento (${h(HORA_ABERTURA)}h às ${h(HORA_FECHAMENTO)}h).`
+}
+
+// Senhas que sobraram na fila no fim do expediente (ou de dias anteriores) são descartadas.
+async function descartarSenhasExpiradas() {
+  const encerrado = new Date().getHours() >= HORA_FECHAMENTO ? 1 : 0
+
+  await banco.query(
+    `UPDATE senhas SET status = 'DESCARTADA'
+     WHERE status = 'AGUARDANDO' AND (DATE(data_criacao) < CURDATE() OR ? = 1)`,
+    [encerrado]
+  )
+}
+
 // Envolve rotas async para mandar qualquer erro direto pro middleware de erro no final
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next)
 
@@ -43,8 +77,10 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next)
 // ==========================================
 
 async function obterFila() {
+  await descartarSenhasExpiradas()
+
   const [linhas] = await banco.query(
-    `SELECT id, codigo FROM senhas WHERE status = 'AGUARDANDO' ORDER BY data_criacao ASC`
+    `SELECT id, codigo, tipo FROM senhas WHERE status = 'AGUARDANDO' ORDER BY data_criacao ASC, id ASC`
   )
   return linhas
 }
@@ -86,15 +122,22 @@ app.post('/senhas', wrap(async (req, res) => {
     return res.status(400).json({ erro: 'Tipo de senha inválido. Use SP, SE ou SG.' })
   }
 
+  if (!dentroDoExpediente()) {
+    return res.status(403).json({ erro: mensagemForaDoExpediente() })
+  }
+
+  // Formato YYMMDD-PPSQ (ex.: 261128-SP001). A sequência reinicia todo dia, por tipo.
+  const [[{ prefixo }]] = await banco.query(`SELECT DATE_FORMAT(NOW(), '%y%m%d') AS prefixo`)
+
   const [[{ ultimo }]] = await banco.query(
-    `SELECT COALESCE(MAX(CAST(SUBSTRING(codigo, 3) AS UNSIGNED)), 0) AS ultimo
+    `SELECT COALESCE(MAX(CAST(RIGHT(codigo, 3) AS UNSIGNED)), 0) AS ultimo
      FROM senhas
-     WHERE tipo = ? AND DATE(data_criacao) = CURDATE() AND codigo REGEXP '^[A-Z]{2}[0-9]{3}$'`,
-    [tipo]
+     WHERE codigo LIKE ?`,
+    [`${prefixo}-${tipo}%`]
   )
 
   const numero = Number(ultimo) + 1
-  const senha = `${tipo}${String(numero).padStart(3, '0')}`
+  const senha = `${prefixo}-${tipo}${String(numero).padStart(3, '0')}`
 
   await banco.query(
     `INSERT INTO senhas (codigo, tipo, status, numero_chamadas) VALUES (?, ?, 'AGUARDANDO', 0)`,
@@ -127,6 +170,10 @@ app.get('/fila', wrap(async (req, res) => {
 // ==========================================
 
 app.post('/fila/proxima', autenticar, wrap(async (req, res) => {
+  if (!dentroDoExpediente()) {
+    return res.status(403).json({ erro: mensagemForaDoExpediente() })
+  }
+
   const atual = await obterAtendimentoAtual()
 
   if (atual) {
@@ -139,9 +186,9 @@ app.post('/fila/proxima', autenticar, wrap(async (req, res) => {
     return res.status(404).json({ erro: 'Não existem senhas aguardando.' })
   }
 
-  const filaSP = fila.find((s) => s.codigo.startsWith('SP'))
-  const filaSE = fila.find((s) => s.codigo.startsWith('SE'))
-  const filaSG = fila.find((s) => s.codigo.startsWith('SG'))
+  const filaSP = fila.find((s) => s.tipo === 'SP')
+  const filaSE = fila.find((s) => s.tipo === 'SE')
+  const filaSG = fila.find((s) => s.tipo === 'SG')
 
   const [[{ total }]] = await banco.query(
     `SELECT COUNT(*) AS total FROM senhas
@@ -161,9 +208,11 @@ app.post('/fila/proxima', autenticar, wrap(async (req, res) => {
   if (!senhaParaChamar) senhaParaChamar = fila[0]
 
   const [resultado] = await banco.query(
-    `UPDATE senhas SET status = 'CHAMADA', numero_chamadas = 1, data_ultima_chamada = NOW()
+    `UPDATE senhas
+     SET status = 'CHAMADA', numero_chamadas = 1, data_ultima_chamada = NOW(),
+         data_primeira_chamada = NOW(), guiche = ?, atendente_id = ?
      WHERE id = ? AND status = 'AGUARDANDO'`,
-    [senhaParaChamar.id]
+    [GUICHE, req.atendente.id, senhaParaChamar.id]
   )
 
   if (resultado.affectedRows === 0) {
@@ -190,7 +239,9 @@ app.post('/fila/rechamar', autenticar, wrap(async (req, res) => {
 
   if (atual.status === 'CHAMADA') {
     await banco.query(
-      `UPDATE senhas SET status = 'CHAMADA NOVAMENTE', numero_chamadas = 2, data_ultima_chamada = NOW()
+      `UPDATE senhas
+       SET status = 'CHAMADA NOVAMENTE', numero_chamadas = 2, data_ultima_chamada = NOW(),
+           data_segunda_chamada = NOW()
        WHERE id = ?`,
       [atual.id]
     )
@@ -230,7 +281,10 @@ app.post('/fila/iniciar', autenticar, wrap(async (req, res) => {
     return res.status(409).json({ erro: 'Essa senha não pode iniciar atendimento.' })
   }
 
-  await banco.query(`UPDATE senhas SET status = 'EM ATENDIMENTO' WHERE id = ?`, [atual.id])
+  await banco.query(
+    `UPDATE senhas SET status = 'EM ATENDIMENTO', data_inicio_atendimento = NOW() WHERE id = ?`,
+    [atual.id]
+  )
 
   res.json({ mensagem: 'Atendimento iniciado.', senha: atual.codigo, status: 'EM ATENDIMENTO' })
 }))
@@ -250,7 +304,10 @@ app.post('/fila/finalizar', autenticar, wrap(async (req, res) => {
     return res.status(409).json({ erro: 'Essa senha não está em atendimento.' })
   }
 
-  await banco.query(`UPDATE senhas SET status = 'ATENDIDA' WHERE id = ?`, [atual.id])
+  await banco.query(
+    `UPDATE senhas SET status = 'ATENDIDA', data_fim_atendimento = NOW() WHERE id = ?`,
+    [atual.id]
+  )
 
   res.json({ mensagem: 'Atendimento finalizado.', senha: atual.codigo, status: 'ATENDIDA' })
 }))
@@ -290,4 +347,10 @@ app.use((erro, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`Servidor rodando em http://localhost:${PORT}`)
+  console.log(`Expediente: ${HORA_ABERTURA}h às ${HORA_FECHAMENTO}h`)
+
+  // A cada minuto, descarta as senhas que sobraram depois do expediente
+  setInterval(() => {
+    descartarSenhasExpiradas().catch((erro) => console.error('Erro ao descartar senhas:', erro.message))
+  }, 60000)
 })

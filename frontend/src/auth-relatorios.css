@@ -55,3 +55,46 @@
   .relatorios-container { padding: 16px; }
   .relatorios-filtros { align-items: stretch; flex-direction: column; }
 }
+
+/* ---------- Relatórios: seções, tabelas e botões extras ---------- */
+.relatorios-titulo-secao {
+  margin: 32px 0 14px;
+  color: #fff;
+  font-size: 1.15rem;
+}
+.relatorios-filtros .botao-secundario {
+  background: rgba(255, 255, 255, .08);
+  color: #edf3ff;
+  border: 1px solid rgba(255, 255, 255, .2);
+}
+.relatorios-tabela-container {
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 14px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.relatorios-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+  color: #edf3ff;
+}
+.relatorios-tabela th,
+.relatorios-tabela td {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.relatorios-tabela th {
+  position: sticky;
+  top: 0;
+  background: #101a35;
+  color: #ffd84d;
+}
+
+/* ---------- Senhas no novo formato YYMMDD-PPSQ (códigos mais longos) ---------- */
+.senha-gerada strong { font-size: clamp(26px, 5vw, 36px); letter-spacing: 2px; }
+.senha-atual-guiche strong { font-size: clamp(30px, 6vw, 46px); letter-spacing: 2px; }
+.chamada-atual strong { font-size: clamp(36px, 7vw, 84px); letter-spacing: 3px; }

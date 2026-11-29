@@ -37,7 +37,7 @@ Usada pelo Atendente (AA) para controlar a fila e o atendimento.
 │  Fila de atendimento:                  │
 │  SP002 - SE001 - SG003 - SG004         │
 │                                         │
-│  Senha em atendimento: SP001           │
+│  Senha em atendimento: 261129-SP001           │
 │  Status: CHAMADA                       │
 │                                         │
 │  [ Chamar próxima ]                    │
@@ -60,10 +60,10 @@ Usada pelo Cliente (AC) para acompanhar as chamadas, sem interação — somente
 │              PAINEL PÚBLICO            │
 │                                         │
 │           SENHA CHAMADA                │
-│              SP001                     │
+│              261129-SP001                     │
 │                                         │
 │         Últimas chamadas:              │
-│         🟡 SP001                       │
+│         🟡 261129-SP001                       │
 │         🔴 SE003                       │
 │         🔵 SG002                       │
 │         🟡 SP002                       │
@@ -101,24 +101,27 @@ Exibida ao tentar abrir **Guichê** ou **Relatórios** sem estar autenticado.
 Acessível apenas ao atendente autenticado.
 
 ```
-┌───────────────────────────────────────────────┐
-│ NASSAU TICKETS                                 │
-│ Relatórios                                     │
-│                                                 │
-│ Data inicial [__/__/____]  Data final [__/__/____]  [ Consultar ] │
-│                                                 │
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
-│ │Emitidas│ │ SP     │ │ SE     │ │ SG     │   │
-│ │   25   │ │   6    │ │   7    │ │   12   │   │
-│ └────────┘ └────────┘ └────────┘ └────────┘   │
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
-│ │Finaliz.│ │Não comp│ │Aguard. │ │Em atend│   │
-│ │   15   │ │   3    │ │   6    │ │   1    │   │
-│ └────────┘ └────────┘ └────────┘ └────────┘   │
-└───────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ NASSAU TICKETS · Relatórios                                           │
+│ Data inicial [__/__/____]  Data final [__/__/____]                    │
+│ [ Consultar ] [ Relatório diário (hoje) ] [ Relatório mensal ]        │
+│                                                                        │
+│ Senhas emitidas      [Emitidas] [SP] [SE] [SG]                         │
+│ Atendimentos         [Finalizados] [SP] [SE] [SG] [Não compareceram]   │
+│                      [Descartadas] [Aguardando] [Em atendimento]       │
+│ Tempo médio          [Geral] [SP] [SE] [SG]                            │
+│                                                                        │
+│ Relatório detalhado                                                    │
+│ Senha | Tipo | Situação | Emissão | Atendimento | Guichê               │
+│ ...                                                                    │
+│                                                                        │
+│ Relatório de auditoria                                                 │
+│ Atendente | Guichê | Senha | 1ª chamada | 2ª chamada | Início | Fim    │
+│ ...                                                                    │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-**Ações:** `GET /relatorios?dataInicial=...&dataFinal=...` com o token do atendente. (Os números acima são apenas ilustrativos.)
+**Ações:** `GET /relatorios?dataInicial=...&dataFinal=...` com o token do atendente. Os botões "diário" e "mensal" preenchem o período (hoje / mês atual) e consultam.
 
 ## 7. Navegação entre telas
 

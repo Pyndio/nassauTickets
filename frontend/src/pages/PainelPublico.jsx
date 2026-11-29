@@ -3,12 +3,19 @@ function PainelPublico({
   historicoChamadas
 }) {
 
+  // Código no formato YYMMDD-PPSQ (ex.: 261128-SP001). Também aceita o formato antigo (SP001).
+  function tipoDaSenha(senha) {
+    return senha.includes('-') ? senha.split('-')[1].slice(0, 2) : senha.slice(0, 2)
+  }
+
   function classeDaSenha(senha) {
-    if (senha.startsWith('SP')) {
+    const tipo = tipoDaSenha(senha)
+
+    if (tipo === 'SP') {
       return 'senha-preferencial'
     }
 
-    if (senha.startsWith('SE')) {
+    if (tipo === 'SE') {
       return 'senha-exames'
     }
 

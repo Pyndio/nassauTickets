@@ -6,7 +6,8 @@ Reflete exatamente a máquina de estados implementada nas rotas `/fila/proxima`,
 
 ```mermaid
 stateDiagram-v2
-    [*] --> AGUARDANDO
+    [*] --> EMITIDA : cliente retira a senha no totem
+    EMITIDA --> AGUARDANDO : senha entra na fila
 
     state "CHAMADA NOVAMENTE" as CHAMADA_NOVAMENTE
     state "EM ATENDIMENTO" as EM_ATENDIMENTO
@@ -21,6 +22,8 @@ stateDiagram-v2
 
     ATENDIDA --> [*]
     NAO_COMPARECEU --> [*]
+    AGUARDANDO --> DESCARTADA : fim do expediente (17h)
+    DESCARTADA --> [*]
 ```
 
 **Regras aplicadas em cada transição** (RN04, RN05 e RN06 do documento de requisitos):
@@ -29,6 +32,8 @@ stateDiagram-v2
 - Uma senha só pode iniciar atendimento se estiver em `CHAMADA` ou `CHAMADA NOVAMENTE`.
 - Uma senha só pode ser finalizada se estiver em `EM ATENDIMENTO`.
 - Após a segunda chamada sem resposta, a senha vai direto para `NÃO COMPARECEU` e sai do fluxo.
+- `EMITIDA` é o instante da emissão: no banco a senha já nasce como `AGUARDANDO`.
+- Senhas que continuam `AGUARDANDO` após o fim do expediente (ou de dias anteriores) passam a `DESCARTADA` (RN08).
 
 ## 2. Diagrama de Sequência — Emissão e Chamada de Senha
 
