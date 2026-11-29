@@ -2,14 +2,22 @@ import { useEffect, useState } from 'react'
 import Totem from './pages/Totem'
 import Guiche from './pages/Guiche'
 import PainelPublico from './pages/PainelPublico'
-
-// Endereço base da API. Fica num só lugar — se um dia trocar de porta ou
-// domínio, só precisa trocar aqui, em vez de em cada função.
-const API = 'http://localhost:3000'
+import Login from './Login'
+import Relatorios from './Relatorios'
+import {
+  API,
+  obterToken,
+  obterAtendente,
+  encerrarSessao,
+  fetchAutenticado
+} from './auth'
 
 function App() {
-  // Controla qual das 3 telas está visível: 'totem', 'guiche' ou 'painel'.
+  // Controla qual tela está visível: 'totem', 'guiche', 'painel' ou 'relatorios'.
   const [telaAtual, setTelaAtual] = useState('totem')
+
+  // Atendente logado (null = ninguém logado). Guichê e Relatórios exigem login.
+  const [atendenteLogado, setAtendenteLogado] = useState(obterAtendente())
 
   // Estado compartilhado entre as telas, vindo do backend.
   const [senha, setSenha] = useState('')                      // última senha emitida (Totem)
@@ -37,9 +45,11 @@ function App() {
 
   // POST — usada pelas ações do atendente/totem. Se a API recusar (erro de
   // regra de negócio) ou a conexão falhar, mostra um alert() pro usuário.
-  async function enviar(rota, opcoes = { method: 'POST' }) {
+  // Quando `autenticado` é true, envia o token do atendente (ações do Guichê).
+  async function enviar(rota, opcoes = { method: 'POST' }, autenticado = false) {
     try {
-      const resposta = await fetch(`${API}${rota}`, opcoes)
+      const requisicao = autenticado ? fetchAutenticado : fetch
+      const resposta = await requisicao(`${API}${rota}`, opcoes)
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -100,6 +110,50 @@ function App() {
     carregarEstado()
   }, [])
 
+  // Ao abrir o sistema, confirma com o backend se a sessão guardada ainda vale.
+  useEffect(() => {
+    async function verificarSessao() {
+      if (!obterToken()) {
+        setAtendenteLogado(null)
+        return
+      }
+
+      try {
+        const resposta = await fetchAutenticado(`${API}/auth/me`)
+        if (resposta.ok) {
+          const dados = await resposta.json()
+          setAtendenteLogado(dados.atendente)
+        }
+        // Se for 401, o fetchAutenticado já encerra a sessão (evento abaixo).
+      } catch (erro) {
+        console.error(erro)
+      }
+    }
+
+    verificarSessao()
+  }, [])
+
+  // Se o token expirar durante o uso, volta para o login.
+  useEffect(() => {
+    function aoExpirar() {
+      setAtendenteLogado(null)
+    }
+
+    window.addEventListener('nassau-sessao-expirada', aoExpirar)
+    return () => window.removeEventListener('nassau-sessao-expirada', aoExpirar)
+  }, [])
+
+  function aoEntrar(atendente) {
+    setAtendenteLogado(atendente)
+    carregarEstado()
+  }
+
+  function sair() {
+    encerrarSessao()
+    setAtendenteLogado(null)
+    setTelaAtual('totem')
+  }
+
   // ==========================================
   // AÇÕES (POST)
   // ==========================================
@@ -118,7 +172,7 @@ function App() {
   }
 
   async function chamarProxima() {
-    const dados = await enviar('/fila/proxima')
+    const dados = await enviar('/fila/proxima', { method: 'POST' }, true)
     if (!dados) return
 
     setUltimaChamada(dados.senha)
@@ -132,7 +186,7 @@ function App() {
   }
 
   async function rechamar() {
-    const dados = await enviar('/fila/rechamar')
+    const dados = await enviar('/fila/rechamar', { method: 'POST' }, true)
     if (!dados) return
 
     setStatus(dados.status)
@@ -148,7 +202,7 @@ function App() {
   }
 
   async function iniciarAtendimento() {
-    const dados = await enviar('/fila/iniciar')
+    const dados = await enviar('/fila/iniciar', { method: 'POST' }, true)
     if (!dados) return
 
     setStatus(dados.status)
@@ -156,7 +210,7 @@ function App() {
   }
 
   async function finalizarAtendimento() {
-    const dados = await enviar('/fila/finalizar')
+    const dados = await enviar('/fila/finalizar', { method: 'POST' }, true)
     if (!dados) return
 
     setStatus(dados.status)
@@ -178,13 +232,19 @@ function App() {
         <button onClick={() => setTelaAtual('totem')}>TOTEM</button>
         <button onClick={() => setTelaAtual('guiche')}>GUICHÊ</button>
         <button onClick={() => setTelaAtual('painel')}>PAINEL</button>
+        <button onClick={() => setTelaAtual('relatorios')}>RELATÓRIOS</button>
+        {atendenteLogado && <button onClick={sair}>SAIR</button>}
       </nav>
 
       {telaAtual === 'totem' && (
         <Totem gerarSenha={gerarSenha} senha={senha} />
       )}
 
-      {telaAtual === 'guiche' && (
+      {(telaAtual === 'guiche' || telaAtual === 'relatorios') && !atendenteLogado && (
+        <Login aoEntrar={aoEntrar} />
+      )}
+
+      {telaAtual === 'guiche' && atendenteLogado && (
         <Guiche
           fila={fila}
           ultimaChamada={ultimaChamada}
@@ -195,6 +255,8 @@ function App() {
           finalizarAtendimento={finalizarAtendimento}
         />
       )}
+
+      {telaAtual === 'relatorios' && atendenteLogado && <Relatorios />}
 
       {telaAtual === 'painel' && (
         <PainelPublico

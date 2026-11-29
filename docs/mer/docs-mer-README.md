@@ -2,9 +2,12 @@
 
 ## 1. Visão geral
 
-Para o MVP do sistema, a modelagem de dados foi centralizada em uma única entidade, `SENHAS`, que concentra as informações necessárias para controlar todo o ciclo de vida de uma senha: emissão, fila, chamadas e atendimento.
+A modelagem de dados possui duas entidades:
 
-Essa decisão foi tomada porque, nesta fase do projeto, não há ainda persistência de atendentes, guichês ou usuários com login — o foco é o fluxo de emissão → fila → atendimento, conforme o escopo definido no `docs/requirements/`.
+- `SENHAS`: concentra as informações necessárias para controlar todo o ciclo de vida de uma senha (emissão, fila, chamadas e atendimento).
+- `ATENDENTES`: guarda os usuários que podem entrar no Guichê e nos Relatórios (login).
+
+As duas tabelas **não possuem chave estrangeira entre si**: o login serve para controlar o acesso às telas de atendimento, e o sistema ainda não registra qual atendente chamou cada senha.
 
 ## 2. Diagrama
 
@@ -18,6 +21,15 @@ erDiagram
         int numero_chamadas "Quantidade de vezes chamada"
         datetime data_criacao "Data e hora da emissão"
         datetime data_ultima_chamada "Data e hora da última chamada"
+    }
+
+    ATENDENTES {
+        int id PK "Identificador único, auto incremento"
+        varchar nome "Nome do atendente"
+        varchar usuario UK "Nome de usuário para login (único)"
+        varchar senha_hash "Hash bcrypt da senha"
+        tinyint ativo "1 = ativo, 0 = bloqueado"
+        datetime data_criacao "Data e hora do cadastro"
     }
 ```
 
@@ -33,6 +45,19 @@ erDiagram
 | `data_criacao` | DATETIME | DEFAULT NOW() | Momento da emissão da senha. Usado para calcular a numeração diária e ordenar a fila (FIFO por tipo). |
 | `data_ultima_chamada` | DATETIME | NULL | Momento da última chamada. Usado para saber qual senha está em atendimento no momento. |
 
+### Tabela `ATENDENTES`
+
+| Atributo | Tipo | Restrições | Descrição |
+|---|---|---|---|
+| `id` | INT | PK, AUTO_INCREMENT | Identificador único do atendente. |
+| `nome` | VARCHAR(120) | NOT NULL | Nome exibido no sistema. |
+| `usuario` | VARCHAR(60) | NOT NULL, UNIQUE | Nome de usuário usado no login. |
+| `senha_hash` | VARCHAR(255) | NOT NULL | Senha armazenada como hash bcrypt (nunca em texto puro). |
+| `ativo` | TINYINT(1) | DEFAULT 1 | Se 0, o usuário não consegue entrar. |
+| `data_criacao` | DATETIME | DEFAULT NOW() | Data e hora do cadastro. |
+
+Os atendentes são criados apenas pelo script `backend/scripts/criar-atendente.js` (`npm run criar-atendente`). Não existe cadastro público.
+
 ## 4. Regras de negócio refletidas no modelo
 
 - A numeração (`codigo`) é **reiniciada diariamente por tipo** — por isso o backend consulta `MAX(...)` filtrando por `tipo` e `DATE(data_criacao) = CURDATE()` antes de gerar uma nova senha (RN09 do documento de requisitos).
@@ -45,8 +70,8 @@ Conforme a seção "Funcionalidades previstas para evolução" do documento de r
 
 | Entidade futura | Motivo |
 |---|---|
-| `ATENDENTES` | Necessária para o sistema de login e para registrar qual atendente realizou cada chamada. |
+| Relação `ATENDENTES` → `SENHAS` | Registrar qual atendente realizou cada chamada (hoje `ATENDENTES` existe só para o login). |
 | `GUICHES` | Necessária caso o sistema passe a identificar formalmente qual guichê atendeu cada senha. |
 | `AUDITORIA` | Necessária para o relatório de auditoria (primeira chamada, segunda chamada, início e fim do atendimento). |
 
-Essas entidades **não fazem parte do MVP atual** e serão adicionadas a este diagrama quando entrarem em desenvolvimento.
+Essas evoluções **não fazem parte da versão atual** e serão adicionadas a este diagrama quando entrarem em desenvolvimento.

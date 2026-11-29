@@ -1,37 +1,11 @@
 # Nassau Tickets — Frontend
 
-Frontend do sistema Nassau Tickets, desenvolvido em React com Vite.
+Interface em React + Vite. Veja o README principal na raiz do repositório para instalação completa.
 
-## Sobre
+```bash
+npm install
+npm run dev      # desenvolvimento (http://localhost:5173)
+npm run build    # versão de produção
+```
 
-Esta parte do projeto é responsável pela interface utilizada para:
-
-- Emissão de senhas;
-- Visualização da fila de atendimento;
-- Chamada de senhas pelo guichê;
-- Rechamada de senhas;
-- Início e finalização do atendimento;
-- Exibição do painel público.
-
-## Tecnologias
-
-- React
-- JavaScript
-- JSX
-- Vite
-- CSS
-
-## Estrutura
-
-```text
-frontend/
-├── public/
-│   └── images/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   ├── App.jsx
-│   ├── App.css
-│   └── main.jsx
-├── package.json
-└── vite.config.js
+Por padrão usa a API em `http://localhost:3000`. Para outro endereço, defina `VITE_API_URL` (ex.: arquivo `.env.production`).

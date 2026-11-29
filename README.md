@@ -31,6 +31,8 @@ Aplicar na prática conceitos de desenvolvimento de software, utilizando:
 * Registro de senhas atendidas.
 * Registro de senhas que não compareceram.
 * Painel público com as últimas chamadas.
+* Login de atendentes (Guichê e Relatórios protegidos).
+* Relatórios por período (emitidas, por tipo, finalizadas, não compareceram, aguardando e em atendimento).
 * Numeração independente de senhas por tipo.
 * Reinício da numeração a cada dia.
 
@@ -64,6 +66,8 @@ As regras completas de atendimento estão documentadas na pasta `docs/requiremen
 - Express
 - API REST
 - JSON
+- bcryptjs (hash de senhas)
+- jsonwebtoken (login por token JWT)
 
 **Banco de dados**
 - MySQL 8.0
@@ -88,11 +92,13 @@ Backend Node.js + Express
 Banco de Dados MySQL
 ```
 
-O Front-end possui três interfaces principais:
+O Front-end possui as seguintes interfaces:
 
-- Totem
-- Guichê
-- Painel Público
+- Totem (público)
+- Painel Público (público)
+- Login do atendente
+- Guichê (exige login)
+- Relatórios (exige login)
 
 A documentação técnica e os diagramas do projeto estão disponíveis na pasta `docs/`.
 
@@ -102,9 +108,11 @@ A documentação técnica e os diagramas do projeto estão disponíveis na pasta
 nassauTickets/
 ├── backend/
 │   ├── server.js
+│   ├── middleware/        (autenticar.js)
+│   ├── routes/            (auth.js, relatorios.js)
+│   ├── scripts/           (criar-atendente.js)
 │   ├── package.json
-│   ├── .env.example
-│   └── .gitignore
+│   └── .env.example
 │
 ├── database/
 │   └── nassau_tickets.sql
@@ -163,7 +171,9 @@ database/nassau_tickets.sql
 3. Abra o arquivo `database/nassau_tickets.sql`.
 4. Execute todo o script.
 
-O script irá criar o banco `nassau_tickets` e a tabela `senhas`. Não é necessário criar a tabela manualmente.
+O script irá criar o banco `nassau_tickets` e as tabelas `senhas` e `atendentes`. Não é necessário criar as tabelas manualmente.
+
+> Se você já tinha o banco com dados, pode executar o script novamente: ele só cria o que ainda não existe (`CREATE ... IF NOT EXISTS`) e **não apaga as senhas**.
 
 ### 3. Configurar o Back-end
 
@@ -182,9 +192,28 @@ DB_USER=root
 DB_PASSWORD=SUA_SENHA_DO_MYSQL
 DB_NAME=nassau_tickets
 PORT=3000
+JWT_SECRET=COLE_AQUI_UM_SEGREDO_LONGO
 ```
 
 Substitua `SUA_SENHA_DO_MYSQL` pela senha utilizada no seu MySQL.
+
+Para gerar o `JWT_SECRET` (segredo que assina o login), rode no terminal:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Copie o resultado para o `.env`. Nunca publique esse arquivo.
+
+**Criar o primeiro atendente**
+
+Não existe cadastro público. Crie o usuário pelo terminal (dentro de `backend`):
+
+```bash
+npm run criar-atendente
+```
+
+Informe nome, usuário e senha (mínimo 8 caracteres). A senha é guardada como hash bcrypt. Rodar o comando de novo com o mesmo usuário atualiza a senha. Não há senha padrão: use a que você escolher para demonstração.
 
 **Iniciar o Back-end**
 
@@ -233,6 +262,16 @@ npm run dev
 
 Depois acesse `http://localhost:5173`.
 
+### 6. Publicar online (opcional)
+
+Para o frontend falar com um backend que não está em `localhost:3000`, crie `frontend/.env.production` (ou configure no serviço de hospedagem) com:
+
+```env
+VITE_API_URL=https://endereco-do-seu-backend
+```
+
+e rode `npm run build` no frontend. O backend precisa das mesmas variáveis do `.env` (incluindo `JWT_SECRET`) configuradas no serviço de hospedagem, além de um MySQL acessível.
+
 ## 🖥️ Interfaces do sistema
 
 ### Totem
@@ -243,9 +282,13 @@ Utilizado pelo Cliente (AC) para emissão das senhas. O usuário escolhe entre:
 - **SE** — Retirada de Exames
 - **SG** — Atendimento Geral
 
+### Login
+
+Tela exibida ao tentar abrir Guichê ou Relatórios sem estar autenticado. A sessão dura 8 horas e o botão **SAIR** a encerra.
+
 ### Guichê
 
-Utilizado pelo Atendente (AA) para:
+Utilizado pelo Atendente (AA), após o login, para:
 
 - Visualizar a fila;
 - Chamar a próxima senha;
@@ -260,9 +303,23 @@ Exibe:
 - Senha chamada;
 - Últimas cinco senhas chamadas.
 
+### Relatórios
+
+Utilizado pelo atendente autenticado. Escolhendo data inicial e final (pela data de emissão da senha), mostra: senhas emitidas, total por tipo (SP, SE, SG), atendimentos finalizados, não compareceram, aguardando e em atendimento.
+
+## 🔌 Rotas da API
+
+| Rota | Acesso |
+| --- | --- |
+| `POST /auth/login` | Público |
+| `GET /auth/me` | Exige login |
+| `GET /relatorios?dataInicial=&dataFinal=` | Exige login |
+| `POST /fila/proxima`, `/fila/rechamar`, `/fila/iniciar`, `/fila/finalizar` | Exigem login |
+| `POST /senhas`, `GET /senhas/ultima`, `GET /fila`, `GET /fila/atendimento-atual`, `GET /fila/historico` | Públicas (Totem e Painel) |
+
 ## 🗄️ Banco de dados
 
-O sistema utiliza o banco `nassau_tickets`, com a tabela `senhas`.
+O sistema utiliza o banco `nassau_tickets`, com as tabelas `senhas` e `atendentes`.
 
 A tabela armazena:
 
@@ -276,11 +333,13 @@ A tabela armazena:
 | `data_criacao` | Data e hora de emissão |
 | `data_ultima_chamada` | Data e hora da última chamada |
 
+A tabela `atendentes` guarda `id`, `nome`, `usuario` (único), `senha_hash` (bcrypt), `ativo` e `data_criacao`.
+
 O script para criação do banco está disponível em `database/nassau_tickets.sql`.
 
 ## 🔐 Configuração e segurança
 
-As informações de acesso ao banco ficam no arquivo `backend/.env`. Esse arquivo **não deve ser enviado para o GitHub**, pois contém informações privadas.
+As informações de acesso ao banco e o `JWT_SECRET` ficam no arquivo `backend/.env`. Esse arquivo **não deve ser enviado para o GitHub**, pois contém informações privadas.
 
 Por isso, o projeto disponibiliza `backend/.env.example`, que serve apenas como modelo de configuração, sem valores reais.
 
@@ -321,6 +380,9 @@ A documentação complementar está organizada na pasta `docs/`, incluindo mater
 
 O fluxo principal do sistema foi testado com:
 
+- Login com credenciais corretas e incorretas;
+- Bloqueio do Guichê e dos Relatórios sem login;
+- Relatórios por período;
 - Geração de senhas;
 - Entrada na fila;
 - Chamada de senha;

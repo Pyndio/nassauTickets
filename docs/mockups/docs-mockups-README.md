@@ -2,7 +2,7 @@
 
 ## 1. Sobre este documento
 
-Este arquivo apresenta os wireframes funcionais das três telas do sistema, refletindo exatamente os componentes e ações implementados em `frontend/src/App.jsx` e nas páginas `Totem`, `Guiche` e `PainelPublico`.
+Este arquivo apresenta os wireframes funcionais das telas do sistema (Totem, Guichê, Painel Público, Login e Relatórios), refletindo exatamente os componentes e ações implementados em `frontend/src/App.jsx` e nas páginas `Totem`, `Guiche` e `PainelPublico`.
 
 > Imagens de alta fidelidade (protótipo visual) podem ser adicionadas nesta pasta futuramente. Este documento serve como referência funcional de cada tela enquanto isso.
 
@@ -75,12 +75,59 @@ Usada pelo Cliente (AC) para acompanhar as chamadas, sem interação — somente
 
 **Regra importante (RN07):** o painel nunca exibe a *próxima* senha a ser chamada — apenas a que já foi chamada — porque uma nova senha pode ser emitida entre a finalização de um atendimento e o próximo acionamento do atendente.
 
-## 5. Navegação entre telas
+## 5. Tela de Login (atendente)
+
+Exibida ao tentar abrir **Guichê** ou **Relatórios** sem estar autenticado.
 
 ```
-┌─────────────────────────────┐
-│  [ TOTEM ]  [ GUICHÊ ]  [ PAINEL ] │
-└─────────────────────────────┘
+┌───────────────────────────────────────┐
+│             NASSAU TICKETS             │
+│        Acesso do atendente             │
+│  Entre para acessar o guichê e os      │
+│  relatórios.                           │
+│                                         │
+│  Usuário  [______________________]     │
+│  Senha    [______________________]     │
+│                                         │
+│  (mensagem de erro, se houver)         │
+│  [ Entrar ]                            │
+└───────────────────────────────────────┘
 ```
 
-As três telas convivem no mesmo app React, alternadas por um menu simples no topo (`telaAtual`), sem necessidade de rotas separadas nesta fase do projeto.
+**Ações:** `POST /auth/login`. Credenciais erradas mostram "Usuário ou senha inválidos.". Não há cadastro público.
+
+## 6. Tela de Relatórios
+
+Acessível apenas ao atendente autenticado.
+
+```
+┌───────────────────────────────────────────────┐
+│ NASSAU TICKETS                                 │
+│ Relatórios                                     │
+│                                                 │
+│ Data inicial [__/__/____]  Data final [__/__/____]  [ Consultar ] │
+│                                                 │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
+│ │Emitidas│ │ SP     │ │ SE     │ │ SG     │   │
+│ │   25   │ │   6    │ │   7    │ │   12   │   │
+│ └────────┘ └────────┘ └────────┘ └────────┘   │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
+│ │Finaliz.│ │Não comp│ │Aguard. │ │Em atend│   │
+│ │   15   │ │   3    │ │   6    │ │   1    │   │
+│ └────────┘ └────────┘ └────────┘ └────────┘   │
+└───────────────────────────────────────────────┘
+```
+
+**Ações:** `GET /relatorios?dataInicial=...&dataFinal=...` com o token do atendente. (Os números acima são apenas ilustrativos.)
+
+## 7. Navegação entre telas
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  [ TOTEM ]  [ GUICHÊ ]  [ PAINEL ]  [ RELATÓRIOS ]  [ SAIR ] │
+└──────────────────────────────────────────────────────────────┘
+```
+
+O botão **SAIR** só aparece com o atendente logado. Totem e Painel não exigem login.
+
+As telas convivem no mesmo app React, alternadas por um menu simples no topo (`telaAtual`), sem necessidade de rotas separadas nesta fase do projeto.

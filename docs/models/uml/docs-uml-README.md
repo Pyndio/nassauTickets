@@ -64,7 +64,40 @@ sequenceDiagram
     API-->>Painel: lista de senhas chamadas
 ```
 
-## 3. Diagrama de Componentes — Arquitetura do Sistema
+## 3. Diagrama de Sequência — Login e Relatórios
+
+```mermaid
+sequenceDiagram
+    actor AA as Atendente (AA)
+    participant Front as Frontend (React)
+    participant API as Backend / API REST
+    participant DB as MySQL
+
+    AA->>Front: Abre GUICHÊ ou RELATÓRIOS
+    Front->>Front: Não há sessão → exibe tela de Login
+    AA->>Front: Informa usuário e senha
+    Front->>API: POST /auth/login { usuario, senha }
+    API->>DB: SELECT em atendentes WHERE usuario = ?
+    DB-->>API: registro (senha_hash, ativo)
+    API->>API: bcrypt.compare(senha, senha_hash)
+    alt credenciais válidas
+        API-->>Front: 200 { token (8h), atendente }
+        Front->>Front: guarda o token na sessão e libera a tela
+        AA->>Front: Consulta relatório (data inicial e final)
+        Front->>API: GET /relatorios?dataInicial&dataFinal (Bearer token)
+        API->>DB: SELECT COUNT/SUM em senhas no período
+        DB-->>API: indicadores
+        API-->>Front: indicadores
+    else credenciais inválidas
+        API-->>Front: 401 "Usuário ou senha inválidos."
+    end
+    AA->>Front: Clica em SAIR
+    Front->>Front: apaga o token e volta ao Totem
+```
+
+As rotas `POST /fila/proxima`, `/fila/rechamar`, `/fila/iniciar`, `/fila/finalizar` e `GET /relatorios` exigem o token (`Authorization: Bearer ...`). Sem token válido, o backend responde `401`. Totem, Painel Público e as consultas públicas continuam sem login.
+
+## 4. Diagrama de Componentes — Arquitetura do Sistema
 
 ```mermaid
 flowchart LR
@@ -72,6 +105,8 @@ flowchart LR
         Totem
         Guiche[Guichê]
         Painel[Painel Público]
+        Login[Login]
+        Relatorios[Relatórios]
     end
 
     subgraph Backend [Backend Node.js + Express]
@@ -83,12 +118,14 @@ flowchart LR
     Totem -->|fetch| API
     Guiche -->|fetch| API
     Painel -->|fetch| API
+    Login -->|fetch| API
+    Relatorios -->|fetch + token| API
     API --> DB
 ```
 
-Cada uma das três telas do frontend se comunica com o backend de forma independente, via `fetch`, consumindo os mesmos endpoints REST descritos no README principal do projeto.
+Cada tela do frontend se comunica com o backend de forma independente, via `fetch`, consumindo os mesmos endpoints REST descritos no README principal do projeto.
 
-## 4. Legenda dos agentes (conforme especificação do sistema)
+## 5. Legenda dos agentes (conforme especificação do sistema)
 
 | Sigla | Agente | Papel |
 |---|---|---|
